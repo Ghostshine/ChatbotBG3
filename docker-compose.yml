@@ -1,0 +1,31 @@
+version: "3.9"
+
+services:
+
+  weaviate:
+    image: cr.weaviate.io/semitechnologies/weaviate:1.37.4
+    container_name: weaviate
+
+    ports:
+      - "8080:8080"
+      - "50051:50051"
+
+    volumes:
+      - ./vector_db_data:/data
+
+    environment:
+      QUERY_DEFAULTS_LIMIT: 20
+      AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: "true"
+      PERSISTENCE_DATA_PATH: "/data"
+      DEFAULT_VECTORIZER_MODULE: "none"
+      CLUSTER_HOSTNAME: "node1"
+
+  embedding-model:
+    image: ghcr.io/huggingface/text-embeddings-inference:cuda-1.9
+    container_name: bge-m3
+    ports:
+      - "8085:80"
+    command:
+      - "--model-id"
+      - "BAAI/bge-m3"
+    gpus: all

@@ -1,0 +1,235 @@
+\documentclass[times]{san}
+\usepackage{cmap}
+
+\bibliografia{bibliografia.bib}
+
+\uczelnia{Społeczna Akademia Nauk}
+\przedmiot{Zagadnienia inżynierii wiedzy i programowania}
+\autor{Daria Borowska}
+\nralbumu{122832}
+\grupa{4}
+\tytul{Chatbot - pomoc w osiągnięciach do Baldur's Gate 3}
+\prowadzacy{mgr inż. Krystian Gumiński}
+\miasto{Łódź}
+\rok{2026}
+
+\begin{document}
+
+
+\spistresci
+
+\section{Wstęp}
+
+W ostatnich latach bardzo dynamicznie rozwijają się duże modele językowe (ang. \textit{Large Language Models, LLM}), które stały się podstawą wielu nowoczesnych systemów przetwarzania języka naturalnego. Są to modele oparte najczęściej na architekturze Transformer, trenowane na ogromnych zbiorach danych tekstowych. Dzięki temu potrafią generować spójne i sensowne odpowiedzi w języku naturalnym, często zbliżone jakością do wypowiedzi człowieka.
+
+Na bazie LLM powstają chatboty, które umożliwiają prowadzenie rozmowy z modelem w sposób naturalny. Mimo swoich możliwości, mają one jednak istotne ograniczenia. Najważniejszym z nich jest brak dostępu do aktualnych lub lokalnych danych, które nie były obecne w czasie treningu modelu. W praktyce oznacza to, że model nie zawsze „wie” o nowych informacjach lub danych specyficznych dla konkretnego projektu.
+
+Drugim ważnym problemem jest tzw. halucynowanie odpowiedzi, czyli sytuacja, w której model generuje informacje brzmiące wiarygodnie, ale nie mające pokrycia w rzeczywistości ani w danych źródłowych. Jest to szczególnie problematyczne w zastosowaniach, gdzie liczy się dokładność i oparcie odpowiedzi na faktach.
+
+Jednym z podejść, które pozwala ograniczyć te problemy, jest Retrieval-Augmented Generation (RAG). Polega ono na połączeniu modelu językowego z systemem wyszukiwania informacji w zewnętrznej bazie wiedzy. W praktyce zapytanie użytkownika jest najpierw używane do znalezienia najbardziej podobnych fragmentów dokumentów, a dopiero potem te fragmenty są przekazywane do modelu jako kontekst odpowiedzi. Dzięki temu model nie bazuje wyłącznie na swojej „pamięci”, ale korzysta z realnych danych.
+
+W tym projekcie został zaimplementowany lokalny chatbot wykorzystujący właśnie podejście RAG. W dalszej części pracy opisano architekturę systemu, sposób przygotowania danych, implementację poszczególnych komponentów oraz wyniki działania całego rozwiązania.\cite{web_example_1}
+
+\section{Cel projektu}
+
+Celem projektu jest ograniczenie problemu halucynacji w dużych modelach językowych poprzez zastosowanie podejścia Retrieval-Augmented Generation (RAG), które pozwala wzbogacić odpowiedzi modelu o informacje z zewnętrznej bazy wiedzy.
+
+\subsection{Cel główny}
+
+Celem głównym projektu było stworzenie lokalnego chatbota opartego na dużym modelu językowym, rozszerzonego o mechanizm RAG, który umożliwia odpowiadanie na pytania na podstawie przygotowanego zbioru dokumentów - plików Markdown zawierających opis zdobycia danego osiągnięcia w grze Baldur's Gate 3\cite{web_example_0}
+
+\subsection{Cele szczegółowe}
+
+W ramach projektu zrealizowano następujące cele szczegółowe:
+\begin{itemize}
+    \item przygotowanie i przetwarzanie dokumentów źródłowych w formacie \texttt{.md},
+    \item budowa lokalnej bazy wektorowej z wykorzystaniem Weaviate,
+    \item generowanie embeddingów przy użyciu modelu BAAI/bge-m3,
+    \item integracja modelu Qwen2.5 z mechanizmem wyszukiwania semantycznego,
+    \item obsługa zapytań w języku polskim i angielskim,
+    \item porównanie działania modelu z i bez zastosowania RAG,
+    \item stworzenie prostego API opartego na FastAPI,
+    \item uruchomienie całego systemu w środowisku lokalnym z wykorzystaniem Dockera.
+\end{itemize}
+\subsection{Wymagania niefunkcjonalne}
+
+Wymagania niefunkcjonalne w projekcie dotyczą przede wszystkim jakości i sposobu działania systemu, a nie jego konkretnych funkcji. Jednym z kluczowych aspektów jest wydajność rozwiązania, ponieważ system powinien sprawnie przetwarzać zapytania użytkownika oraz szybko wyszukiwać odpowiednie fragmenty w bazie wektorowej.
+
+Istotna jest również modularność systemu, dzięki której poszczególne komponenty, takie jak model językowy, baza wektorowa czy moduł embeddingów, mogą być łatwo wymieniane lub modyfikowane bez konieczności przebudowy całej aplikacji.
+
+Kolejnym wymaganiem jest możliwość łatwej zmiany zbioru wiedzy. System powinien umożliwiać dodawanie nowych dokumentów źródłowych bez ingerencji w logikę działania aplikacji, co pozwala na jego elastyczne wykorzystanie w różnych scenariuszach.
+
+Ważnym aspektem jest także czytelność i rozszerzalność kodu. Implementacja powinna być przejrzysta, dobrze podzielona na moduły oraz umożliwiać dalszy rozwój systemu, na przykład poprzez dodanie nowych modeli, źródeł danych lub interfejsu użytkownika.
+
+%.................................................................................................................................................
+
+\section{Przegląd istniejących rozwiązań}
+
+Współczesne systemy oparte na dużych modelach językowych są coraz częściej wzbogacane o mechanizmy wyszukiwania informacji, co pozwala na zwiększenie ich dokładności oraz ograniczenie problemu halucynacji. W tej części przedstawiono trzy popularne rozwiązania: ChatGPT, Gemini oraz Perplexity AI. Każde z nich reprezentuje nieco inne podejście do łączenia modeli językowych z dostępem do wiedzy zewnętrznej.
+
+\subsection{ChatGPT (OpenAI)}
+
+ChatGPT jest jednym z najpopularniejszych chatbotów opartych na dużych modelach językowych, rozwijanym przez OpenAI. Jego architektura bazuje na modelach z rodziny GPT (Generative Pre-trained Transformer), które generują odpowiedzi na podstawie wcześniej wytrenowanej wiedzy.
+
+W wersjach rozszerzonych ChatGPT może korzystać z dodatkowych narzędzi, takich jak przeglądanie internetu, analiza plików czy funkcje przypominające RAG. W klasycznej wersji jednak model nie ma bezpośredniego dostępu do zewnętrznej bazy wiedzy i bazuje wyłącznie na danych treningowych.
+
+Zaletą ChatGPT jest wysoka jakość generowanych odpowiedzi oraz szerokie zastosowanie. Wadą natomiast jest możliwość generowania nieaktualnych informacji oraz halucynacji w sytuacjach, gdy model nie ma wystarczającego kontekstu.\cite{web_example_2}
+
+\subsection{Gemini (Google)}
+
+Gemini to rodzina modeli językowych rozwijanych przez Google DeepMind. System ten jest silnie zintegrowany z ekosystemem Google, co umożliwia mu dostęp do aktualnych informacji oraz usług wyszukiwania.
+
+W przeciwieństwie do klasycznych LLM, Gemini może w większym stopniu korzystać z danych zewnętrznych, co poprawia aktualność odpowiedzi. W praktyce oznacza to bardziej hybrydowe podejście łączące generację tekstu z wyszukiwaniem informacji.
+
+Zaletą Gemini jest dostęp do aktualnych danych oraz integracja z wyszukiwarką Google. Wadą może być jednak mniejsza transparentność działania oraz zależność od zamkniętego ekosystemu.\cite{web_example_3}
+
+\subsection{Perplexity AI}
+
+Perplexity AI jest przykładem systemu, który od początku został zaprojektowany jako połączenie dużego modelu językowego z mechanizmem wyszukiwania informacji w internecie. W przeciwieństwie do klasycznych chatbotów, Perplexity działa w sposób zbliżony do systemu RAG, gdzie odpowiedzi są generowane na podstawie aktualnie pobranych źródeł.
+
+System najpierw wyszukuje informacje w sieci, a następnie wykorzystuje je jako kontekst dla modelu językowego. Dodatkowo Perplexity często cytuje źródła, co zwiększa wiarygodność odpowiedzi.
+
+Zaletą tego rozwiązania jest wysoka aktualność informacji oraz możliwość weryfikacji źródeł. Wadą może być zależność od jakości wyników wyszukiwania oraz ograniczona kontrola nad procesem generowania odpowiedzi.\cite{web_example_4}
+
+\subsection{Podsumowanie analizy}
+
+Przeprowadzona analiza istniejących rozwiązań pokazuje, że coraz częściej standardem w nowoczesnych systemach sztucznej inteligencji staje się łączenie dużych modeli językowych z mechanizmami wyszukiwania informacji (RAG lub jego odmianami). Takie podejście pozwala znacząco poprawić jakość i aktualność generowanych odpowiedzi.
+
+Systemy takie jak Perplexity AI reprezentują podejście bliskie klasycznemu RAG, w którym odpowiedzi są generowane na podstawie aktualnie wyszukanych źródeł. Z kolei rozwiązania takie jak Gemini czy ChatGPT mają bardziej hybrydowy charakter, gdzie integracja z danymi zewnętrznymi zależy od konkretnej wersji systemu i dostępnych funkcji.
+
+W projekcie studenckim zdecydowano się na podejście lokalne, w którym model językowy współpracuje z własną bazą wiedzy zbudowaną na podstawie przygotowanych dokumentów. Takie rozwiązanie zapewnia pełną kontrolę nad danymi, niezależność od zewnętrznych usług oraz możliwość swobodnego eksperymentowania z architekturą RAG.
+
+
+%.................................................................................................................................................
+
+\section{Opis architektury}
+
+Zaprojektowany system oparty jest na architekturze warstwowej, w której każdy komponent odpowiada za konkretny etap przetwarzania danych. Dzięki takiemu podejściu możliwe jest łatwe rozszerzanie systemu oraz wymiana poszczególnych elementów, takich jak model językowy czy baza wektorowa, bez konieczności modyfikacji całej aplikacji.
+
+Architektura systemu składa się z kilku głównych warstw: warstwy danych, warstwy przetwarzania dokumentów, warstwy wyszukiwania semantycznego oraz warstwy generowania odpowiedzi.
+
+\subsection{Warstwa danych}
+
+Warstwa danych obejmuje zbiór dokumentów źródłowych w formacie \texttt{.md}. Dokumenty te stanowią bazę wiedzy systemu i są przetwarzane w celu przygotowania ich do dalszych etapów. Każdy plik jest wczytywany, a następnie dzielony na mniejsze fragmenty (tzw. chunking), co umożliwia bardziej precyzyjne wyszukiwanie informacji.
+
+\subsection{Warstwa przetwarzania danych}
+
+Na tym etapie teksty są dzielone na fragmenty o określonej długości, z częściowym nakładaniem się (overlap), aby zachować spójność kontekstu. Następnie każdy fragment jest przekształcany w wektor (embedding) przy użyciu modelu \texttt{BAAI/bge-m3}\cite{web_example_5}. Wektory te reprezentują znaczenie tekstu w przestrzeni semantycznej.
+
+Tak przygotowane dane są zapisywane w lokalnej bazie wektorowej Weaviate\cite{web_example_6}, która umożliwia szybkie wyszukiwanie podobnych fragmentów na podstawie zapytania użytkownika.
+
+\subsection{Warstwa wyszukiwania semantycznego (RAG)}
+
+W momencie otrzymania zapytania od użytkownika, jest ono również zamieniane na embedding. Następnie system wykonuje wyszukiwanie w bazie wektorowej, aby znaleźć najbardziej podobne fragmenty dokumentów.
+
+Wyniki tego wyszukiwania są wykorzystywane jako kontekst dla modelu językowego. Dzięki temu model nie odpowiada wyłącznie na podstawie swojej wiedzy treningowej, ale korzysta również z dostarczonych danych źródłowych.
+
+\subsection{Warstwa generowania odpowiedzi}
+
+Ostatnią warstwą systemu jest model językowy \texttt{Qwen2.5-1.5B-Instruct}\cite{web_example_7}, który generuje odpowiedź na podstawie zapytania użytkownika oraz kontekstu pobranego z bazy wektorowej.
+
+Model działa w trybie generatywnym i tworzy odpowiedź w języku naturalnym, uwzględniając informacje dostarczone przez mechanizm RAG. W ten sposób system łączy zdolności rozumienia języka naturalnego z możliwością korzystania z zewnętrznej bazy wiedzy.
+
+\subsection{Warstwa API}
+
+Komunikacja z systemem odbywa się poprzez REST API stworzone w frameworku FastAPI. Endpoint \texttt{/chat} przyjmuje zapytanie użytkownika, wykonuje proces wyszukiwania RAG, a następnie zwraca wygenerowaną odpowiedź wraz z informacją o liczbie wykorzystanych dokumentów kontekstowych.
+
+API zostało zaprojektowane w sposób umożliwiający łatwą integrację z potencjalnym interfejsem webowym lub innymi systemami klienckimi.
+
+\subsection{Konteneryzacja i środowisko uruchomieniowe}
+
+Cały system został uruchomiony w środowisku Docker\cite{web_example_9}, co pozwoliło na izolację komponentów oraz zapewnienie spójności środowiska niezależnie od systemu operacyjnego. W osobnych kontenerach działają: baza wektorowa Weaviate, serwer embeddingów oraz aplikacja backendowa.
+
+Takie podejście znacząco ułatwia wdrożenie systemu oraz jego późniejszą rozbudowę.
+
+\subsection{Backend}
+
+Backend systemu został zaimplementowany w oparciu o framework FastAPI\cite{web_example_8}, który umożliwia szybkie tworzenie lekkich API REST. Główna logika aplikacyjna znajduje się w pojedynczym serwisie odpowiedzialnym za obsługę zapytań użytkownika oraz integrację wszystkich komponentów systemu RAG.
+
+Struktura API opiera się na jednym głównym endpointcie \texttt{/chat}, który przyjmuje zapytanie tekstowe od użytkownika. Po jego otrzymaniu backend wykonuje kolejne kroki: przekształcenie zapytania do embeddingu, wyszukanie najbardziej podobnych fragmentów w bazie Weaviate oraz przekazanie ich jako kontekstu do modelu językowego Qwen2.5-1.5B-Instruct.
+
+Kluczowym elementem backendu jest integracja mechanizmu Retrieval-Augmented Generation. W praktyce oznacza to, że model nie generuje odpowiedzi wyłącznie na podstawie swojej wiedzy, ale otrzymuje dodatkowy kontekst z lokalnej bazy dokumentów. Pozwala to znacząco ograniczyć problem halucynacji oraz zwiększyć trafność odpowiedzi.
+
+W sytuacjach, gdy w bazie wektorowej nie zostaną znalezione odpowiednio dopasowane fragmenty, model nadal generuje odpowiedź, jednak system przekazuje mu pusty lub ograniczony kontekst. Dzięki temu możliwe jest zachowanie ciągłości działania, jednocześnie sygnalizując ograniczoną dostępność informacji w bazie wiedzy.
+
+\subsection{Frontend}
+
+Warstwa frontendowa została zaprojektowana jako prosta aplikacja kliencka umożliwiająca komunikację z backendem poprzez zapytania HTTP. Do komunikacji z API wykorzystywane są standardowe zapytania JS.
+
+Głównym zadaniem interfejsu użytkownika jest wysyłanie zapytań tekstowych do endpointu \texttt{/chat} oraz prezentacja odpowiedzi generowanych przez model językowy. Odpowiedzi są wyświetlane w formie konwersacji, co odwzorowuje klasyczny interfejs chatbota.
+
+Dodatkowo frontend może prezentować informacje diagnostyczne, takie jak liczba wykorzystanych fragmentów kontekstu (context documents), co pozwala użytkownikowi zrozumieć, w jakim stopniu odpowiedź została oparta na bazie wiedzy. W przypadku braku dopasowanych danych w RAG, użytkownik otrzymuje odpowiedź wygenerowaną wyłącznie na podstawie modelu językowego, co może być wizualnie oznaczone jako odpowiedź bez kontekstu.
+
+\subsection{Podsumowanie architektury}
+
+Cały system można określić jako klasyczną implementację podejścia Retrieval-Augmented Generation. Dokumenty są przetwarzane i zamieniane na reprezentacje wektorowe, następnie przechowywane w bazie Weaviate, a w momencie zapytania odpowiednie fragmenty są pobierane i wykorzystywane przez model językowy do generowania odpowiedzi.
+
+Takie podejście pozwala na ograniczenie halucynacji modelu oraz zwiększenie trafności odpowiedzi, jednocześnie zachowując pełną lokalność systemu i kontrolę nad danymi.
+
+%.................................................................................................................................................
+
+\subsection{Komponenty systemu}
+
+System składa się z kilku współpracujących komponentów, z których każdy odpowiada za inny etap przetwarzania danych w architekturze RAG. Dzięki takiemu podziałowi możliwe jest niezależne rozwijanie oraz skalowanie poszczególnych elementów systemu.
+
+W projekcie wyróżniono backend API, silnik generowania odpowiedzi (LLM), moduł embeddingów, bazę wektorową oraz warstwę danych wejściowych. Poniższa tabela przedstawia główne komponenty systemu wraz z ich przypisaniem do odpowiednich warstw architektury.
+
+\begin{table}[h]
+\centering
+\caption{Główne komponenty architektury systemu}
+\label{tab:lorem}
+\begin{tabular}{|c|l|l|}
+\hline
+Lp. & Komponent & Warstwa \\ 
+\hline
+1 & FastAPI (Backend API) & Warstwa logiki / API \\ 
+2 & Qwen2.5-1.5B-Instruct (LLM) & Generowanie odpowiedzi \\ 
+3 & BAAI/bge-m3 (Embedding model) & Przetwarzanie semantyczne \\ 
+4 & Weaviate (Vector Database) & Warstwa danych / wyszukiwanie \\ 
+5 & Dokumenty \texttt{.md} & Warstwa wiedzy (źródła danych) \\ 
+\hline
+\end{tabular}
+\end{table}
+
+%.................................................................................................................................................
+
+\section{Eksperymenty i demonstracja działania RAG}
+
+Chatbot przed podłączeniem RAG
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.6\textwidth]{Bot_bez_rag.png}
+\caption{Brak połączenia z RAG}
+\label{fig:lorem2}
+\end{figure}
+
+Chatbot po podłączeniu RAG
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.6\textwidth]{Bot_z_rag.png}
+\caption{Połączony RAG}
+\label{fig:lorem3}
+\end{figure}
+
+UI się różni, bo screanshot był zrobiony po zmianie css
+
+\section{Podsumowanie i wnioski}
+
+Celem projektu było zaprojektowanie i implementacja lokalnego systemu chatbotowego opartego na dużym modelu językowym, rozszerzonego o mechanizm Retrieval-Augmented Generation. Założone cele zostały zrealizowane, a system działa zgodnie z przyjętą architekturą, umożliwiając zadawanie pytań w języku naturalnym oraz uzyskiwanie odpowiedzi na podstawie lokalnej bazy wiedzy.
+
+Najważniejszym osiągnięciem projektu było połączenie modelu językowego Qwen2.5-1.5B-Instruct z bazą wektorową Weaviate oraz modelem embeddingowym BAAI/bge-m3. Dzięki temu możliwe było znaczące ograniczenie problemu halucynacji oraz zwiększenie trafności generowanych odpowiedzi.
+
+W trakcie realizacji projektu napotkano kilka problemów technicznych. Największe trudności dotyczyły konfiguracji środowiska uruchomieniowego z wykorzystaniem Docker oraz poprawnej integracji komponentów działających na GPU. Istotnym wyzwaniem była również optymalizacja procesu generowania embeddingów oraz zapewnienie stabilnej komunikacji pomiędzy usługami (embedding model, baza wektorowa oraz backend API).
+
+Pomimo tych trudności system został uruchomiony w pełni lokalnie i działa w sposób stabilny, co potwierdza poprawność przyjętej architektury.
+
+Możliwe kierunki dalszego rozwoju obejmują zastosowanie bardziej zaawansowanych modeli embeddingowych oraz większych modeli językowych, co mogłoby poprawić jakość odpowiedzi. Rozważana jest również rozbudowa interfejsu użytkownika o bardziej zaawansowany frontend webowy oraz dodanie funkcji takich jak historia rozmów czy ranking źródeł kontekstu.
+
+Dodatkowym kierunkiem rozwoju może być rozszerzenie zbioru wiedzy o obsługę różnych formatów dokumentów, takich jak PDF, HTML czy dokumenty strukturalne, co zwiększyłoby uniwersalność systemu.
+
+
+\spistabel
+\spisrysunkow
+\printbibliography
+
+\end{document}

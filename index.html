@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Baldur's Gate 3</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #0f172a;
+    color: white;
+    margin: 0;
+    display: flex;
+    height: 100vh;
+}
+
+.container {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+.header {
+    padding: 15px;
+    background: #111827;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.chat {
+    flex: 1;
+    padding: 15px;
+    overflow-y: auto;
+}
+
+.msg {
+    margin: 10px 0;
+    padding: 10px;
+    border-radius: 10px;
+    max-width: 70%;
+    white-space: pre-wrap;
+}
+
+.user {
+    background: #2563eb;
+    margin-left: auto;
+}
+
+.bot {
+    background: #374151;
+}
+
+.input-area {
+    display: flex;
+    padding: 10px;
+    background: #111827;
+}
+
+input {
+    flex: 1;
+    padding: 10px;
+    border: none;
+    border-radius: 8px;
+}
+
+button {
+    margin-left: 10px;
+    padding: 10px;
+    background: #22c55e;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+select {
+    padding: 8px;
+    border-radius: 6px;
+}
+
+/* typing indicator */
+.dots {
+    display: inline-block;
+    animation: blink 1s infinite;
+}
+
+@keyframes blink {
+    0% { opacity: 0.2; }
+    50% { opacity: 1; }
+    100% { opacity: 0.2; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <div id="title">Baldur's Gate 3</div>
+
+        <select id="lang" onchange="changeLang()">
+            <option value="pl">PL</option>
+            <option value="en">EN</option>
+        </select>
+    </div>
+
+    <div class="chat" id="chat"></div>
+
+    <div class="input-area">
+        <input id="input" placeholder="Napisz wiadomość..." />
+        <button onclick="send()">Wyślij</button>
+    </div>
+
+</div>
+
+<script>
+
+let lang = "pl";
+let thinkingDiv = null;
+
+const texts = {
+    pl: {
+        welcome: "Los kośćmi został rzucony! Szukasz pomocy z osiągnięciami w BG3? Zadaj pytanie, a poprowadzę cię ku chwale… albo przynajmniej 100% achievementów.",
+        placeholder: "Napisz wiadomość...",
+        button: "Wyślij"
+    },
+    en: {
+        welcome: "The dice have been cast! Looking for help with achievements in Baldur's Gate 3? Ask me anything, and I’ll guide you toward glory… or at least 100% achievements.",
+        placeholder: "Type your message...",
+        button: "Send"
+    }
+};
+
+function addMessage(text, type) {
+    const chat = document.getElementById("chat");
+    const div = document.createElement("div");
+    div.className = "msg " + type;
+    div.innerText = text;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+}
+
+function showThinking() {
+    const chat = document.getElementById("chat");
+
+    thinkingDiv = document.createElement("div");
+    thinkingDiv.className = "msg bot";
+    thinkingDiv.innerHTML = `
+        Bot is thinking <span class="dots">...</span>
+    `;
+
+    chat.appendChild(thinkingDiv);
+    chat.scrollTop = chat.scrollHeight;
+}
+
+function hideThinking() {
+    if (thinkingDiv) {
+        thinkingDiv.remove();
+        thinkingDiv = null;
+    }
+}
+
+function changeLang() {
+    lang = document.getElementById("lang").value;
+
+    document.getElementById("input").placeholder = texts[lang].placeholder;
+    document.querySelector("button").innerText = texts[lang].button;
+
+    addMessage(texts[lang].welcome, "bot");
+}
+
+async function send() {
+    const input = document.getElementById("input");
+    const text = input.value.trim();
+    if (!text) return;
+
+    input.value = "";
+
+    addMessage(text, "user");
+
+    showThinking();
+
+    try {
+        const response = await fetch("http://localhost:8000/chat", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                prompt: `[LANGUAGE: ${lang}] ${text}`
+            })
+        });
+
+        const data = await response.json();
+
+        hideThinking();
+        addMessage(data.answer, "bot");
+
+    } catch (err) {
+        hideThinking();
+        addMessage("Error connecting to server", "bot");
+    }
+}
+
+// init
+changeLang();
+
+</script>
+
+</body>
+</html>
